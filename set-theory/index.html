@@ -297,7 +297,7 @@ const EX=[
  {u:'card',a:'red',b:'k',op:'i',t:'Cards: red kings',note:'Two cards are both red and kings: K♥ and K♦, so P = 2/12 = 1/6.'},
  {u:'num',a:'sq',b:'none',op:'u',t:'The empty set',note:'No number from 1 to 12 is greater than 12, so B = ∅. The empty set is a subset of every set, and A ∪ ∅ = A.'}
 ];
-const st={u:'num',ak:'even',bk:'m3',A:new Set,B:new Set,op:'u',mode:'look',sel:null,ex:-1};
+const st={u:'num',ak:'even',bk:'m3',A:new Set,B:new Set,op:'u',mode:'look',sel:null,ex:-1,free:false,pin:null};
 const U=()=>UNI[st.u];
 const disp=s=>s.replace(/[♠♥♦♣]/,m=>m+'︎');
 const mem=k=>new Set(U().it.filter(U().sets[k][2]));
@@ -315,9 +315,9 @@ const mini=r=>`<svg class="mini" viewBox="0 0 60 40" aria-hidden="true"><rect cl
 
 /* ---------- diagram ---------- */
 const fig=$('#fig'),svg=$('#vs'),P=14,TOP=P+30,BOT=P+30;
-let W=0,H=0,CR=15,cur=null,raf=0,chipEls={};
+let W=0,H=0,CR=15,cur=null,raf=0,chipEls={},drag=null;
 function geo(){
- const iw=W-2*P,ih=H-TOP-BOT,cx=W/2,cy=TOP+ih/2,rel=relOf(),V=ih/2.08;let a,b;
+ const iw=W-2*P,ih=H-TOP-BOT,cx=W/2,cy=TOP+ih/2,rel=st.free?'ov':relOf(),V=ih/2.08;let a,b;
  if(rel=='ov'){const R=Math.min(iw/3.55,V);a={x:cx-.6*R,y:cy,r:R};b={x:cx+.6*R,y:cy,r:R}}
  else if(rel=='dis'){const r=Math.min(iw/4.75,V*.92);a={x:cx-r*1.16,y:cy,r};b={x:cx+r*1.16,y:cy,r}}
  else if(rel=='eq'){const R=Math.min(iw/2.7,V);a={x:cx,y:cy,r:R};b={...a}}
@@ -349,13 +349,47 @@ function spots(g){
  });
  return out;
 }
-const target=()=>{const g=geo();g.p=spots(g);return g};
+const zoneG=(g,p)=>(Math.hypot(p.x-g.a.x,p.y-g.a.y)<g.a.r?1:0)|(Math.hypot(p.x-g.b.x,p.y-g.b.y)<g.b.r?2:0);
+function openSpot(g,x,taken){
+ /* best free point in x's region: far from edges and from the chips already placed */
+ const c=code(x),lo=P+CR+6,hx=W-P-CR-6,hy=H-P-CR-6,L=labPos(g);let best=null,bs=-1;
+ for(let y=lo;y<=hy;y+=6)for(let xx=lo;xx<=hx;xx+=6){
+  const q={x:xx,y};if(zoneG(g,q)!==c)continue;
+  if(L.some(l=>Math.abs(xx-l.x)<l.t.length*7+6+CR&&Math.abs(y-l.y+8)<12+CR))continue;
+  const edge=Math.min(Math.abs(Math.hypot(xx-g.a.x,y-g.a.y)-g.a.r),Math.abs(Math.hypot(xx-g.b.x,y-g.b.y)-g.b.r));
+  let near=1e9;for(const t of taken)near=Math.min(near,Math.hypot(xx-t.x,y-t.y));
+  const s=Math.min(edge-CR,near/2-CR,40);if(s>bs){bs=s;best=q}
+ }
+ return best||{x:(g.a.x+g.b.x)/2,y:(g.a.y+g.b.y)/2};
+}
+const target=()=>{
+ const g=geo();
+ if(!st.free||!st.pin){g.p=spots(g);if(st.free)st.pin={...g.p};return g}
+ g.p={};const miss=[];
+ U().it.forEach(x=>{const q=st.pin[x];if(q&&zoneG(g,q)===code(x))g.p[x]=q;else miss.push(x)});
+ miss.forEach(x=>{g.p[x]=openSpot(g,x,Object.values(g.p))});
+ st.pin={...g.p};return g;
+};
+function settle(p,x){
+ /* keep the drop point if it is clear; otherwise the nearest clear point in the same region */
+ const z=zone(p),g=cur,others=U().it.filter(y=>y!==x&&st.pin[y]).map(y=>st.pin[y]),lo=P+CR+4,hx=W-P-CR-4,hy=H-P-CR-4;
+ const ok=(q,strict)=>q.x>=lo&&q.x<=hx&&q.y>=lo&&q.y<=hy&&zone(q)===z
+  &&Math.abs(Math.hypot(q.x-g.a.x,q.y-g.a.y)-g.a.r)>=CR+9&&Math.abs(Math.hypot(q.x-g.b.x,q.y-g.b.y)-g.b.r)>=CR+9
+  &&(!strict||others.every(o=>Math.hypot(q.x-o.x,q.y-o.y)>=2*CR+12));
+ for(const strict of [true,false]){
+  if(ok(p,strict))return{...p};
+  let best=null,bd=1e9;
+  for(let y=lo;y<=hy;y+=4)for(let xx=lo;xx<=hx;xx+=4){const d=Math.hypot(xx-p.x,y-p.y);if(d<bd&&ok({x:xx,y},strict)){bd=d;best={x:xx,y}}}
+  if(best)return best;
+ }
+ return{...p};
+}
 function frame(g){
  [['cA',g.a],['cB',g.b]].forEach(([c,v])=>$$('.'+c,svg).forEach(e=>{e.setAttribute('cx',v.x.toFixed(1));e.setAttribute('cy',v.y.toFixed(1));e.setAttribute('r',Math.max(v.r,0).toFixed(1))}));
  const L=labPos(g),la=$('#la'),lb=$('#lb');
  la.setAttribute('x',L[0].x);la.setAttribute('y',L[0].y);la.textContent=L[0].t;la.classList.toggle('eqc',g.rel=='eq');
  lb.style.display=L[1]?'':'none';if(L[1]){lb.setAttribute('x',L[1].x);lb.setAttribute('y',L[1].y)}
- for(const x in g.p)chipEls[x]?.setAttribute('transform',`translate(${g.p[x].x.toFixed(1)},${g.p[x].y.toFixed(1)})`);
+ for(const x in g.p)if(!(drag&&drag.on&&drag.x===x))chipEls[x]?.setAttribute('transform',`translate(${g.p[x].x.toFixed(1)},${g.p[x].y.toFixed(1)})`);
 }
 function build(){
  W=fig.clientWidth;H=fig.clientHeight;if(!W||!H)return;
@@ -372,7 +406,7 @@ function build(){
  <text class="ul" x="${P+14}" y="${H-P-12}">U = ${U().n}</text>
  <g id="chips">${U().it.map(x=>`<g class="chip${/[♥♦]/.test(x)?' rd':''}" data-x="${x}" tabindex="0" role="button" aria-label="Element ${disp(x)}"><circle class="ring" r="${CR+5}"/><g class="b"><circle r="${CR}"/><text>${disp(x)}</text></g></g>`).join('')}</g><text id="dl" class="dl"></text>`;
  chipEls={};$$('.chip',svg).forEach(e=>{chipEls[e.dataset.x]=e;e.addEventListener('animationend',()=>{e.style.animation='none'},{once:true})});
- cancelAnimationFrame(raf);cur=target();frame(cur);shade();
+ cancelAnimationFrame(raf);st.free=false;st.pin=null;cur=target();frame(cur);shade();
 }
 function go(){
  const t=target();if(!cur||RM){cur=t;frame(cur);return}
@@ -424,7 +458,8 @@ function panel(){
  const rel=relOf();let t=RT[rel];
  if(rel=='ab'&&!st.A.size&&st.B.size)t=['A = ∅.','The empty set is a subset of every set, so A shrinks to a dot inside B.'];
  if(rel=='ba'&&!st.B.size)t=['B = ∅.','The empty set is a subset of every set, so B shrinks to a dot inside A.'];
- $('#rel').innerHTML=`<b>${t[0]}</b> ${t[1]}`;
+ if(st.free){t=[t[0],{ov:'They share some elements, and each has elements the other lacks.',dis:'A ∩ B = ∅: they share no elements.',eq:'They have exactly the same elements.',ab:'Every element of A is also in B.',ba:'Every element of B is also in A.'}[rel]+' The diagram holds still while you drag.']}
+ $('#rel').innerHTML=`<b>${t[0]}</b> ${t[1]}`+(st.free?' <button class="btn cp" id="rearr">Rearrange the diagram</button>':'');
  const e=EX[st.ex];$('#note').hidden=!e;if(e)$('#note').textContent=e.note;
  memPanel();
 }
@@ -440,22 +475,23 @@ function setUni(k,a,b){st.u=k;st.ak=a||U().A;st.bk=b||U().B;st.A=mem(st.ak);st.B
 $('#ops').innerHTML=OPS.map(o=>`<button class="op" data-k="${o.k}" title="${o.n}" aria-pressed="false">${mini(o.r)}<span>${o.h}</span></button>`).join('');
 $('#ops').addEventListener('click',e=>{const b=e.target.closest('.op');if(!b)return;st.op=b.dataset.k;st.ex=-1;panel();shade();$$('.exb').forEach(x=>x.setAttribute('aria-pressed','false'))});
 $('#uni').addEventListener('change',e=>{st.ex=-1;setUni(e.target.value)});
-['A','B'].forEach(w=>$('#sel'+w).addEventListener('change',e=>{const v=e.target.value;st.ex=-1;st[w.toLowerCase()+'k']=v;if(v!='custom')st[w]=mem(v);else setMode(w);render()}));
+['A','B'].forEach(w=>$('#sel'+w).addEventListener('change',e=>{const v=e.target.value;st.ex=-1;st.free=false;st.pin=null;st[w.toLowerCase()+'k']=v;if(v!='custom')st[w]=mem(v);else setMode(w);render()}));
 function setMode(m){st.mode=m;fig.dataset.m=m;$$('#mode button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m==m))}
 $('#mode').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setMode(b.dataset.m)});
 function hit(x){
  if(st.mode=='look'){st.sel=st.sel===x?null:x;memPanel();shade();return}
+ if(st.free&&st.pin)delete st.pin[x];
  const w=st.mode,S=new Set(st[w]);S.has(x)?S.delete(x):S.add(x);st[w]=S;st[w.toLowerCase()+'k']=keyOf(S);st.sel=x;st.ex=-1;syncSel();render();
 }
 const keyOf=S=>{for(const k in U().sets){const M=mem(k);if(M.size==S.size&&[...S].every(x=>M.has(x)))return k}return'custom'};
-let drag=null,justDragged=false;
+let justDragged=false;
 const sp=e=>{const r=svg.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
 const zone=p=>(Math.hypot(p.x-cur.a.x,p.y-cur.a.y)<cur.a.r?1:0)|(Math.hypot(p.x-cur.b.x,p.y-cur.b.y)<cur.b.r?2:0);
 svg.addEventListener('pointerdown',e=>{const c=e.target.closest('.chip');if(!c||e.button>0||!cur)return;if(e.pointerType=='mouse')e.preventDefault();try{svg.setPointerCapture(e.pointerId)}catch(_){}drag={c,x:c.dataset.x,s:sp(e),on:false,id:e.pointerId}});
 svg.addEventListener('dragstart',e=>e.preventDefault());
 svg.addEventListener('pointermove',e=>{
  if(!drag||e.pointerId!==drag.id)return;const p=sp(e);
- if(!drag.on){if(Math.hypot(p.x-drag.s.x,p.y-drag.s.y)<5)return;drag.on=true;cancelAnimationFrame(raf);try{svg.setPointerCapture(e.pointerId)}catch(_){}$('#chips').appendChild(drag.c);drag.c.classList.add('drag')}
+ if(!drag.on){if(Math.hypot(p.x-drag.s.x,p.y-drag.s.y)<5)return;drag.on=true;if(!st.free){st.free=true;st.pin=relOf()==='ov'?{...cur.p}:null;go()}try{svg.setPointerCapture(e.pointerId)}catch(_){}$('#chips').appendChild(drag.c);drag.c.classList.add('drag')}
  drag.p={x:Math.max(P+CR,Math.min(W-P-CR,p.x)),y:Math.max(P+CR,Math.min(H-P-CR,p.y))};
  drag.c.setAttribute('transform',`translate(${drag.p.x.toFixed(1)},${drag.p.y.toFixed(1)})`);
  const z=zone(drag.p),x=disp(drag.x),dl=$('#dl');
@@ -469,6 +505,7 @@ const endDrag=e=>{
  d.c.classList.remove('drag');$('#dl').textContent='';$$('.rg',svg).forEach(r=>r.classList.remove('tgt'));
  cur.p[d.x]=d.p;
  if(e.type=='pointercancel'){go();return}
+ st.pin[d.x]=settle(d.p,d.x);
  const z=zone(d.p),x=d.x,A=new Set(st.A),B=new Set(st.B);
  if(z&1)A.add(x);else A.delete(x);
  if(z&2)B.add(x);else B.delete(x);
@@ -477,6 +514,7 @@ const endDrag=e=>{
  render();
 };
 svg.addEventListener('pointerup',endDrag);
+$('#rel').addEventListener('click',e=>{if(e.target.id=='rearr'){st.free=false;st.pin=null;render()}});
 svg.addEventListener('pointercancel',endDrag);
 svg.addEventListener('click',e=>{if(justDragged){justDragged=false;return}const c=e.target.closest('.chip');if(c)hit(c.dataset.x)});
 $('#ros').addEventListener('click',e=>{
@@ -487,7 +525,7 @@ $('#ros').addEventListener('click',e=>{
 });
 svg.addEventListener('keydown',e=>{const c=e.target.closest('.chip');if(c&&(e.key=='Enter'||e.key==' ')){e.preventDefault();hit(c.dataset.x)}});
 $('#ex').innerHTML=EX.map((x,i)=>`<button class="exb" data-i="${i}" aria-pressed="false">${x.t}</button>`).join('');
-$('#ex').addEventListener('click',e=>{const b=e.target.closest('.exb');if(!b)return;const x=EX[+b.dataset.i];st.ex=+b.dataset.i;st.op=x.op;
+$('#ex').addEventListener('click',e=>{const b=e.target.closest('.exb');if(!b)return;const x=EX[+b.dataset.i];st.ex=+b.dataset.i;st.free=false;st.pin=null;st.op=x.op;
  if(x.u!=st.u){setUni(x.u,x.a,x.b);return}
  st.ak=x.a;st.bk=x.b;st.A=mem(x.a);st.B=mem(x.b);st.sel=null;syncSel();render()});
 

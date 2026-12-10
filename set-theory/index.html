@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Set theory playground</title>
+<meta name="claude:search" content="An interactive, animated explainer of basic set theory: membership, subsets, union, intersection, difference, complement and symmetric difference. Pick two sets of numbers, die rolls or face cards and watch a Venn diagram reshape itself, slide each element into its region, shade the result and count it. Also has a subset test, a power-set lattice, a shade-the-region quiz and pictured laws such as De Morgan's, printed in cyan, magenta and yellow inks.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600;700&family=Noto+Sans+Math&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday learning: playful, but every symbol exact
+   IDEA a four-colour print overlay: each set is a sheet of process ink, overlaps overprint, the answer is printed in yellow
+   PICTURE a live Venn diagram that reshapes for overlap, subset, equality or disjointness while numbered chips glide into their regions
+   COLOUR white paper and black ink; cyan for A, magenta for B, process yellow for results; night is a press room
+   TYPE Lexend 700 + Lexend, Noto Sans Math for symbols
+   LAYOUT laptop: diagram left, controls and result right, examples beneath; then bands for subsets, quiz and laws. Phone: title, diagram, controls */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1117);--ink:light-dark(#111418,#eef0f4);--mut:light-dark(#566070,#9ea7b6);--line:light-dark(#d3d8e0,#2d3441);--pan:light-dark(#f3f5f7,#161b24);--ca:light-dark(#0088cc,#43c0f5);--cb:light-dark(#d1006c,#ff5cae);--y:#ffd60a;--hit:light-dark(#ffd60a,#7d6400);--chip:light-dark(#ffffff,#1b2130);--tc:light-dark(#e2f4fc,#0a1922);--tm:light-dark(#fdebf3,#1c0e17);--ok:light-dark(#0a7f45,#45d892);--no:light-dark(#c81e1e,#ff7070)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Lexend,'Noto Sans Math',system-ui,sans-serif;overflow-x:clip}
+sup{font-size:.62em;line-height:0}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.hd{padding-bottom:12px}
+.hdg{display:grid;grid-template-columns:auto minmax(0,1fr);gap:20px 40px;align-items:end}
+.ttl{display:flex;align-items:center;gap:14px}
+.ttl svg{width:64px;height:48px;flex:none}
+h1{font-size:clamp(32px,4.4vw,48px);line-height:1.05;letter-spacing:-.02em;margin:0;text-wrap:balance}
+h2{font-size:clamp(24px,2.8vw,30px);line-height:1.1;letter-spacing:-.015em;margin:0 0 10px;text-wrap:balance}
+.lede{margin:0;max-width:62ch;color:var(--mut)}
+.lede b{color:var(--ink)}
+.play{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:28px;align-items:start}
+.fig{position:relative;min-height:540px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;touch-action:manipulation}
+.uni{fill:var(--pan);stroke:var(--line);stroke-width:1.5}
+.rg{fill:var(--hit);opacity:0;transition:opacity .45s}
+.rg.on{opacity:1}
+.ta{fill:var(--ca);fill-opacity:.05;stroke:var(--ca);stroke-width:3}
+.tb{fill:var(--cb);fill-opacity:.05;stroke:var(--cb);stroke-width:3}
+.lab{font:700 22px Lexend,sans-serif;text-anchor:middle;paint-order:stroke;stroke:var(--pan);stroke-width:6px}
+#la{fill:var(--ca)}
+#lb{fill:var(--cb)}
+#la.eqc{fill:var(--ink)}
+.ul{font:600 14px Lexend,'Noto Sans Math',sans-serif;fill:var(--mut)}
+.chip{cursor:pointer;outline:none;animation:fin .5s both}
+.chip .b{transition:transform .35s cubic-bezier(.3,1.7,.5,1);transform-box:fill-box;transform-origin:center}
+.chip .b circle{fill:var(--chip);stroke:var(--ink);stroke-width:1.5;transition:fill .3s}
+.chip text{font:600 13px Lexend,sans-serif;fill:var(--ink);text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.chip.rd text{fill:var(--no)}
+.chip.on .b{transform:scale(1.16)}
+.chip.on .b circle{fill:var(--ink)}
+.chip.on text{fill:var(--bg)}
+.chip.on.rd text{fill:light-dark(#ff9a9a,#c81e1e)}
+.chip:hover .b circle{stroke-width:3}
+.ring{fill:none;stroke:var(--ink);stroke-width:2;stroke-dasharray:4 3;opacity:0}
+.chip.sel .ring,.chip:focus-visible .ring{opacity:1}
+#fig[data-m=A] .chip:hover .b circle{stroke:var(--ca)}
+#fig[data-m=B] .chip:hover .b circle{stroke:var(--cb)}
+@keyframes fin{from{opacity:0}}
+.under{display:grid;gap:10px;margin-top:12px}
+.seg{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.sl{font-size:14px;color:var(--mut);margin-right:4px}
+button{font:inherit;color:var(--ink)}
+.seg button,.btn{min-height:44px;padding:8px 14px;border:1.5px solid var(--line);background:var(--bg);border-radius:10px;font-size:15px;cursor:pointer}
+.seg button[aria-pressed=true],.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,select:focus-visible,.chip:focus-visible,.hn:focus-visible{outline:3px solid var(--ca);outline-offset:2px}
+.mem{background:var(--pan);border-radius:12px;padding:12px 16px;min-height:76px}
+.mem p{margin:2px 0}
+.mem .why{color:var(--mut);font-size:15px}
+.yes{color:var(--ok);font-weight:700}
+.nop{color:var(--no);font-weight:700}
+.ctl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.ctl label{display:grid;gap:4px;font-size:14px;color:var(--mut)}
+select{font:16px Lexend,sans-serif;min-height:44px;width:100%;padding:0 8px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+.ka{color:var(--ca);font-weight:700}
+.kb{color:var(--cb);font-weight:700}
+.ros{margin:14px 0 12px;font-size:15px}
+.ros p{margin:0 0 4px}
+.n{color:var(--mut);white-space:nowrap}
+.ops{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.op{min-height:66px;display:grid;justify-items:center;align-content:center;gap:3px;border:1.5px solid var(--line);background:var(--bg);border-radius:10px;font-weight:600;font-size:14px;cursor:pointer;padding:6px 2px;white-space:nowrap}
+.op svg{width:44px;height:30px}
+.op[aria-pressed=true]{border-color:var(--ink);background:var(--ink);color:var(--bg)}
+.mini .mf{fill:var(--chip);stroke:var(--line)}
+.mini .mh{fill:var(--hit)}
+.mini .mca{fill:none;stroke:var(--ca);stroke-width:1.8}
+.mini .mcb{fill:none;stroke:var(--cb);stroke-width:1.8}
+.res{background:var(--pan);border-radius:14px;padding:16px 18px;margin-top:14px}
+.eqn{font-size:clamp(20px,2.3vw,27px);font-weight:700;line-height:1.35;margin:0 0 8px}
+.eqn .sy{background:var(--hit);padding:0 6px;border-radius:6px}
+.el{display:inline-block;animation:pop .45s both}
+@keyframes pop{from{opacity:0;transform:translateY(8px) scale(.7)}}
+.wd,.ct{margin:6px 0 0;font-size:15px}
+.sb,.ct{color:var(--mut)}
+.rel{margin:14px 0 0;font-size:15px}
+.note{background:var(--y);color:#111;padding:12px 14px;border-radius:12px;margin:12px 0 0;font-size:15px}
+.exs{margin-top:28px}
+.h3{font-size:18px;margin:0 0 10px}
+.ex{display:flex;flex-wrap:wrap;gap:8px}
+.exb{min-height:44px;border-radius:999px;border:1.5px solid var(--line);background:var(--bg);padding:8px 16px;font-size:15px;cursor:pointer}
+.exb[aria-pressed=true]{background:var(--y);border-color:var(--y);color:#111}
+.b2{background:var(--tc)}
+.b3{background:var(--tm)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(28px,5vw,64px)}
+.two p{max-width:62ch}
+.strow{display:flex;flex-wrap:wrap;gap:10px;min-height:86px;margin:14px 0;align-items:flex-start}
+.sc{display:grid;justify-items:center;gap:4px;width:58px}
+.sc b{display:grid;place-items:center;width:46px;height:46px;border-radius:50%;border:2px solid var(--ca);background:var(--bg);transition:background .3s,transform .3s}
+.sc i{font-style:normal;font-size:13px;min-height:20px;font-weight:600;white-space:nowrap}
+.sc.ok b{background:var(--ok);border-color:var(--ok);color:#fff;transform:translateY(-4px)}
+.sc.no b{background:var(--no);border-color:var(--no);color:#fff;animation:shake .4s}
+.sc.ok i{color:var(--ok)}
+.sc.no i{color:var(--no)}
+@keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.emp{color:var(--mut);padding-top:12px}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.verdict{min-height:52px;font-weight:600}
+.facts{margin:16px 0 0;padding-left:20px}
+.facts li{margin:4px 0}
+.hs{width:100%;height:auto;max-width:520px;display:block;margin:6px 0}
+.hs line{stroke:var(--line);stroke-width:2;transition:stroke .3s}
+.hs line.eon{stroke:var(--ink)}
+.hn{cursor:pointer;outline:none}
+.hn rect{fill:var(--bg);stroke:var(--line);stroke-width:1.5;transition:fill .3s}
+.hn text{font:600 14px Lexend,'Noto Sans Math',sans-serif;fill:var(--ink);text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.hn.sub rect{fill:var(--ca);stroke:var(--ca)}
+.hn.sup rect{fill:var(--cb);stroke:var(--cb)}
+.hn.me rect{fill:var(--y);stroke:#111}
+.hn.sub text,.hn.sup text{fill:#fff}
+.hn.me text{fill:#111}
+.key{font-size:14px;color:var(--mut)}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:4px}
+.qtop{display:flex;justify-content:space-between;gap:12px;align-items:baseline;flex-wrap:wrap}
+.qe{font-size:clamp(26px,3vw,34px);font-weight:700;margin:4px 0 8px}
+.qsvg{width:100%;max-width:460px;height:auto;display:block;cursor:pointer;touch-action:manipulation}
+.qsvg .qr{fill:var(--hit);opacity:0;transition:opacity .25s}
+.qsvg .qr.on{opacity:1}
+.qsvg .uf{fill:var(--bg);stroke:var(--line);stroke-width:1.5}
+.qtg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:12px 0}
+.qtg button{min-height:44px;border:1.5px solid var(--line);background:var(--bg);border-radius:10px;font-size:14px;cursor:pointer;padding:4px}
+.qtg button[aria-pressed=true]{background:var(--hit);border-color:var(--ink)}
+.qfb{min-height:52px;margin:10px 0 0}
+.law{display:grid;grid-template-columns:84px minmax(0,1fr);gap:16px;align-items:center;padding:12px 0;border-top:1px solid color-mix(in srgb,var(--cb) 25%,transparent)}
+.law:first-of-type{border-top:0}
+.law svg{width:84px;height:56px}
+.law p{margin:0}
+.law .f{font-weight:700;font-size:17px}
+.law .c{color:var(--mut);font-size:15px}
+.ft{background:var(--y);color:#111;padding-block:28px}
+.ft p{margin:0;max-width:80ch}
+@media(max-width:900px){.play{grid-template-columns:minmax(0,1fr)}.fig{min-height:440px}.hdg{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:520px){.fig{min-height:400px}.ctl{grid-template-columns:minmax(0,1fr)}.qtg{grid-template-columns:repeat(2,minmax(0,1fr))}.op svg{width:36px;height:24px}.op{font-size:13px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header class="band hd"><div class="wrap hdg">
+ <div class="ttl"><svg viewBox="0 0 64 48" aria-hidden="true"><circle cx="22" cy="20" r="15" fill="#00a6e6" opacity=".8"/><circle cx="42" cy="20" r="15" fill="#e6007e" opacity=".75"/><circle cx="32" cy="32" r="15" fill="#ffd60a" opacity=".8"/></svg><h1>Set theory playground</h1></div>
+ <p class="lede">A <b>set</b> is a collection of distinct things, its <b>elements</b>. We write <b>x ∈ A</b> when x belongs to A and <b>x ∉ A</b> when it does not. Every set here lives inside a <b>universe U</b>. Pick two sets, choose an operation, and watch the elements sort themselves.</p>
+</div></header>
+
+<main>
+<section class="band" style="padding-top:12px" aria-label="Venn diagram playground">
+ <div class="wrap play">
+  <div>
+   <div class="fig" id="fig" data-m="look"><svg id="vs" role="img" aria-label="Venn diagram of sets A and B inside the universe U"></svg></div>
+   <div class="under">
+    <div class="seg" id="mode" role="group" aria-label="What a click on an element does"><span class="sl">A click on an element will</span><button data-m="look" aria-pressed="true">Inspect it</button><button data-m="A" aria-pressed="false">Add or remove it from A</button><button data-m="B" aria-pressed="false">… from B</button></div>
+    <div id="mem" class="mem" aria-live="polite"></div>
+   </div>
+  </div>
+  <div>
+   <div class="ctl"><label>Universe<select id="uni"></select></label><label><span class="ka">Set A</span><select id="selA"></select></label><label><span class="kb">Set B</span><select id="selB"></select></label></div>
+   <div id="ros" class="ros"></div>
+   <div class="ops" id="ops" role="group" aria-label="Operation"></div>
+   <div id="res" class="res" aria-live="polite"></div>
+   <p id="rel" class="rel"></p>
+   <p id="note" class="note" hidden></p>
+  </div>
+ </div>
+ <div class="wrap exs"><h2 class="h3">Try an example</h2><div class="ex" id="ex"></div></div>
+</section>
+
+<section class="band b2" aria-label="Membership and subsets">
+ <div class="wrap two">
+  <div>
+   <h2>A ⊆ B means every element of A passes into B</h2>
+   <p>To test it, walk through A and ask each element “are you in B?”. One “no” breaks it. The sets are the ones chosen above.</p>
+   <p id="stl" class="key"></p>
+   <div class="btns"><button class="btn pri" id="tab">Test A ⊆ B</button><button class="btn" id="tba">Test B ⊆ A</button></div>
+   <div id="st" class="strow" aria-live="polite"></div>
+   <p id="sv" class="verdict"></p>
+   <ul class="facts">
+    <li>∅ ⊆ A for every set A: the empty set has no element that could fail.</li>
+    <li>A ⊆ A always. A <b>proper</b> subset, A ⊊ B, also needs B to have something extra.</li>
+    <li>A = B exactly when A ⊆ B and B ⊆ A.</li>
+   </ul>
+  </div>
+  <div>
+   <h2>A set with n elements has 2<sup>n</sup> subsets</h2>
+   <p>All 8 subsets of {1, 2, 3}, stacked by size. A line joins two sets that differ by one element. Click one to light up everything inside it and everything it sits inside.</p>
+   <svg class="hs" id="hs" viewBox="0 0 400 250" role="group" aria-label="Lattice of the subsets of {1, 2, 3}"></svg>
+   <p class="key"><span class="sw" style="background:var(--ca)"></span>its subsets <span class="sw" style="background:var(--cb);margin-left:12px"></span>sets that contain it</p>
+   <p id="hc"></p>
+  </div>
+ </div>
+</section>
+
+<section class="band b3" aria-label="Quiz and laws">
+ <div class="wrap two">
+  <div>
+   <div class="qtop"><h2>Shade the set</h2><span id="qs" class="key"></span></div>
+   <p class="qe" id="qe"></p>
+   <svg class="qsvg" id="qsvg" viewBox="0 0 300 190" role="img" aria-label="Venn diagram to shade: click a region to shade it">
+    <rect class="uf" x="6" y="6" width="288" height="178" rx="10"/>
+    <g id="qregs"></g>
+    <circle cx="118" cy="98" r="64" fill="none" stroke="var(--ca)" stroke-width="3"/>
+    <circle cx="182" cy="98" r="64" fill="none" stroke="var(--cb)" stroke-width="3"/>
+    <text x="62" y="42" fill="var(--ca)" style="font:700 18px Lexend,sans-serif">A</text>
+    <text x="226" y="42" fill="var(--cb)" style="font:700 18px Lexend,sans-serif">B</text>
+    <text x="18" y="174" fill="var(--mut)" style="font:600 13px Lexend,sans-serif">U</text>
+   </svg>
+   <div class="qtg" id="qtg" role="group" aria-label="Regions to shade"></div>
+   <div class="btns"><button class="btn pri" id="qck">Check</button><button class="btn" id="qnx">Next set</button></div>
+   <p id="qfb" class="qfb" aria-live="polite"></p>
+  </div>
+  <div>
+   <h2>Laws you can see: two formulas, one picture</h2>
+   <p>Each law says two expressions name the same set. Shade both and you get the same region.</p>
+   <div id="laws"></div>
+  </div>
+ </div>
+</section>
+</main>
+
+<footer class="band ft"><div class="wrap"><p><b>Why this matters in probability:</b> the sample space Ω plays the role of U, events are subsets of Ω, and the counting rule above becomes P(A ∪ B) = P(A) + P(B) − P(A ∩ B). Part of the ProbStat interactive course materials.</p></div></footer>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const isP=n=>{if(n<2)return false;for(let d=2;d*d<=n;d++)if(n%d==0)return false;return true};
+const range=n=>Array.from({length:n},(_,i)=>String(i+1));
+const even=['Even','even',s=>s%2==0],odd=['Odd','odd',s=>s%2==1],prime=['Prime','prime',s=>isP(+s)];
+const UNI={
+ num:{n:'Numbers 1–12',it:range(12),A:'even',B:'m3',sets:{even,odd,prime,
+  m3:['Multiple of 3','a multiple of 3',s=>s%3==0],m4:['Multiple of 4','a multiple of 4',s=>s%4==0],m6:['Multiple of 6','a multiple of 6',s=>s%6==0],
+  sq:['Perfect square','a perfect square',s=>Number.isInteger(Math.sqrt(+s))],le4:['At most 4','at most 4',s=>+s<=4],
+  d12:['Divides 12','a divisor of 12',s=>12%s==0],none:['Greater than 12','greater than 12',s=>+s>12]}},
+ die:{n:'One die roll',it:range(6),A:'even',B:'gt3',sets:{even,odd,prime,
+  gt3:['Greater than 3','greater than 3',s=>+s>3],le2:['At most 2','at most 2',s=>+s<=2],six:['A six','a six',s=>s=='6'],none:['A seven','a seven',s=>s=='7']}},
+ card:{n:'12 face cards',it:['♠','♥','♦','♣'].flatMap(u=>['J','Q','K'].map(r=>r+u)),A:'red',B:'k',sets:{
+  red:['Red','red',s=>/[♥♦]/.test(s)],black:['Black','black',s=>/[♠♣]/.test(s)],h:['Hearts','a heart',s=>s[1]=='♥'],sp:['Spades','a spade',s=>s[1]=='♠'],
+  k:['King','a king',s=>s[0]=='K'],q:['Queen','a queen',s=>s[0]=='Q'],jq:['Jack or queen','a jack or a queen',s=>s[0]!='K']}}
+};
+const OPS=[
+ {k:'A',h:'A',n:'Set A',w:'in A',sb:'{x : x ∈ A}',r:[1,3]},
+ {k:'B',h:'B',n:'Set B',w:'in B',sb:'{x : x ∈ B}',r:[2,3]},
+ {k:'u',h:'A ∪ B',n:'Union',w:'in A or in B (or both)',sb:'{x : x ∈ A or x ∈ B}',r:[1,2,3]},
+ {k:'i',h:'A ∩ B',n:'Intersection',w:'in A and in B',sb:'{x : x ∈ A and x ∈ B}',r:[3]},
+ {k:'x',h:'A △ B',n:'Symmetric difference',w:'in exactly one of A and B',sb:'(A − B) ∪ (B − A)',r:[1,2]},
+ {k:'ab',h:'A − B',n:'Difference',w:'in A but not in B',sb:'{x : x ∈ A and x ∉ B}',r:[1]},
+ {k:'ba',h:'B − A',n:'Difference',w:'in B but not in A',sb:'{x : x ∈ B and x ∉ A}',r:[2]},
+ {k:'ac',h:'A<sup>c</sup>',n:'Complement of A',w:'in U but not in A',sb:'{x ∈ U : x ∉ A}',r:[0,2]},
+ {k:'bc',h:'B<sup>c</sup>',n:'Complement of B',w:'in U but not in B',sb:'{x ∈ U : x ∉ B}',r:[0,1]},
+ {k:'nn',h:'(A ∪ B)<sup>c</sup>',n:'Neither',w:'in neither A nor B',sb:'= A<sup>c</sup> ∩ B<sup>c</sup> by De Morgan’s law',r:[0]}
+];
+const EX=[
+ {u:'num',a:'even',b:'m3',op:'i',t:'Even and a multiple of 3',note:'The overlap is exactly the multiples of 6: {6, 12}.'},
+ {u:'num',a:'even',b:'odd',op:'u',t:'Even or odd',note:'Even and odd share nothing, so the circles pull apart: A and B are disjoint, and their union is all of U.'},
+ {u:'num',a:'m6',b:'m3',op:'ab',t:'Multiples of 6 inside multiples of 3',note:'Every multiple of 6 is a multiple of 3, so circle A moves inside B. That is A ⊆ B, and A − B = ∅.'},
+ {u:'num',a:'prime',b:'odd',op:'ab',t:'Primes that are not odd',note:'Only one prime is even, so A − B = {2}.'},
+ {u:'die',a:'even',b:'gt3',op:'u',t:'Die: even or greater than 3',note:'4 and 6 are in both sets. Counting them once gives |A ∪ B| = 3 + 3 − 2 = 4, so P(A ∪ B) = 4/6.'},
+ {u:'card',a:'red',b:'k',op:'i',t:'Cards: red kings',note:'Two cards are both red and kings: K♥ and K♦, so P = 2/12 = 1/6.'},
+ {u:'num',a:'sq',b:'none',op:'u',t:'The empty set',note:'No number from 1 to 12 is greater than 12, so B = ∅. The empty set is a subset of every set, and A ∪ ∅ = A.'}
+];
+const st={u:'num',ak:'even',bk:'m3',A:new Set,B:new Set,op:'u',mode:'look',sel:null,ex:-1};
+const U=()=>UNI[st.u];
+const disp=s=>s.replace(/[♠♥♦♣]/,m=>m+'︎');
+const mem=k=>new Set(U().it.filter(U().sets[k][2]));
+const code=x=>(st.A.has(x)?1:0)|(st.B.has(x)?2:0);
+const opOf=k=>OPS.find(o=>o.k==k);
+const result=()=>{const o=opOf(st.op);return U().it.filter(x=>o.r.includes(code(x)))};
+const fmt=a=>a.length?'{'+a.map(disp).join(', ')+'}':'∅';
+const arr=S=>U().it.filter(x=>S.has(x));
+const gcd=(a,b)=>b?gcd(b,a%b):a;
+const nameOf=w=>{const k=w=='A'?st.ak:st.bk;return k=='custom'?'your own set':U().sets[k][0]};
+const relOf=()=>{const ab=[...st.A].every(x=>st.B.has(x)),ba=[...st.B].every(x=>st.A.has(x));if(ab&&ba)return'eq';if(ab)return'ab';if(ba)return'ba';if(![...st.A].some(x=>st.B.has(x)))return'dis';return'ov'};
+const RP=(ax,bx,y,r,rx,ry,rw,rh)=>{const m=(ax+bx)/2,h=Math.sqrt(r*r-((bx-ax)/2)**2),t=`${m},${(y-h).toFixed(3)}`,b=`${m},${(y+h).toFixed(3)}`,a=`A${r},${r} 0`;return[`M${rx},${ry}h${rw}v${rh}h${-rw}Z M${t} ${a} 1,0 ${b} ${a} 1,0 ${t}Z`,`M${t} ${a} 1,0 ${b} ${a} 0,1 ${t}Z`,`M${t} ${a} 1,1 ${b} ${a} 0,0 ${t}Z`,`M${t} ${a} 0,1 ${b} ${a} 0,1 ${t}Z`]};
+const MP=RP(24,36,20,12,.75,.75,58.5,38.5);
+const mini=r=>`<svg class="mini" viewBox="0 0 60 40" aria-hidden="true"><rect class="mf" x=".75" y=".75" width="58.5" height="38.5" rx="4"/>${r.map(i=>`<path class="mh" fill-rule="evenodd" d="${MP[i]}"/>`).join('')}<circle class="mca" cx="24" cy="20" r="12"/><circle class="mcb" cx="36" cy="20" r="12"/></svg>`;
+
+/* ---------- diagram ---------- */
+const fig=$('#fig'),svg=$('#vs'),P=14,TOP=P+30,BOT=P+30;
+let W=0,H=0,CR=15,cur=null,raf=0,chipEls={};
+function geo(){
+ const iw=W-2*P,ih=H-TOP-BOT,cx=W/2,cy=TOP+ih/2,rel=relOf(),V=ih/2.08;let a,b;
+ if(rel=='ov'){const R=Math.min(iw/3.55,V);a={x:cx-.6*R,y:cy,r:R};b={x:cx+.6*R,y:cy,r:R}}
+ else if(rel=='dis'){const r=Math.min(iw/4.75,V*.92);a={x:cx-r*1.16,y:cy,r};b={x:cx+r*1.16,y:cy,r}}
+ else if(rel=='eq'){const R=Math.min(iw/2.7,V);a={x:cx,y:cy,r:R};b={...a}}
+ else{const R=Math.min(iw/2.7,V),n=(rel=='ab'?st.A:st.B).size,ri=R*(n?Math.min(.62,.36+.035*n):.2),o={x:cx+.08*R,y:cy,r:R},i={x:o.x-(R-ri)*.52,y:cy+(R-ri)*.12,r:ri};if(rel=='ab'){a=i;b=o}else{a=o;b=i}}
+ return {a,b,rel};
+}
+const labPos=g=>g.rel=='eq'?[{x:g.a.x,y:g.a.y-g.a.r-10,t:'A = B'}]:[{x:g.a.x,y:g.a.y-g.a.r-10,t:'A'},{x:g.b.x,y:g.b.y-g.b.r-10,t:'B'}];
+function spots(g){
+ const out={},L=labPos(g),uw=U().n.length*7.8+44,lo=P+CR+6,hx=W-P-CR-6,hy=H-P-CR-6;
+ const reg=(x,y)=>{const da=Math.hypot(x-g.a.x,y-g.a.y),db=Math.hypot(x-g.b.x,y-g.b.y);return[(da<g.a.r?1:0)|(db<g.b.r?2:0),Math.min(Math.abs(da-g.a.r),Math.abs(db-g.b.r))]};
+ const free=(x,y)=>L.every(l=>!(Math.abs(x-l.x)<l.t.length*7+6+CR&&Math.abs(y-l.y+8)<12+CR))&&!(x<P+uw&&y>H-P-30-CR);
+ const groups=[[],[],[],[]];U().it.forEach(x=>groups[code(x)].push(x));
+ groups.forEach((its,c)=>{
+  if(!its.length)return;
+  let cand=[],step=CR*2+10,mg=CR+5;
+  for(let t=0;t<6&&cand.length<its.length;t++){
+   cand=[];let row=0;
+   for(let y=lo;y<=hy;y+=step*.87,row++)for(let x=lo+(row%2)*step/2;x<=hx;x+=step){const q=reg(x,y);if(q[0]==c&&q[1]>mg&&free(x,y))cand.push({x,y})}
+   step*=.85;mg=Math.max(CR*.55,mg-3);
+  }
+  if(!cand.length){const z=c==1?g.a:c==2?g.b:c==3?{x:(g.a.x+g.b.x)/2,y:(g.a.y+g.b.y)/2}:{x:lo,y:lo};cand=[{x:z.x,y:z.y}]}
+  const mx=cand.reduce((s,p)=>s+p.x,0)/cand.length,my=cand.reduce((s,p)=>s+p.y,0)/cand.length;
+  const f=cand.reduce((b,p)=>Math.hypot(p.x-mx,p.y-my)<Math.hypot(b.x-mx,b.y-my)?p:b);
+  const ch=[f],d=cand.map(p=>Math.hypot(p.x-f.x,p.y-f.y));
+  while(ch.length<Math.min(its.length,cand.length)){let bi=0;d.forEach((v,i)=>{if(v>d[bi])bi=i});const q=cand[bi];ch.push(q);cand.forEach((p,i)=>{d[i]=Math.min(d[i],Math.hypot(p.x-q.x,p.y-q.y))})}
+  for(let i=ch.length;i<its.length;i++){const q=ch[i%ch.length];ch.push({x:q.x+(i*7%11)-5,y:q.y+(i*5%9)-4})}
+  ch.sort((p,q)=>Math.round(p.y/(CR*2))-Math.round(q.y/(CR*2))||p.x-q.x);
+  its.forEach((x,i)=>{out[x]=ch[i]});
+ });
+ return out;
+}
+const target=()=>{const g=geo();g.p=spots(g);return g};
+function frame(g){
+ [['cA',g.a],['cB',g.b]].forEach(([c,v])=>$$('.'+c,svg).forEach(e=>{e.setAttribute('cx',v.x.toFixed(1));e.setAttribute('cy',v.y.toFixed(1));e.setAttribute('r',Math.max(v.r,0).toFixed(1))}));
+ const L=labPos(g),la=$('#la'),lb=$('#lb');
+ la.setAttribute('x',L[0].x);la.setAttribute('y',L[0].y);la.textContent=L[0].t;la.classList.toggle('eqc',g.rel=='eq');
+ lb.style.display=L[1]?'':'none';if(L[1]){lb.setAttribute('x',L[1].x);lb.setAttribute('y',L[1].y)}
+ for(const x in g.p)chipEls[x]?.setAttribute('transform',`translate(${g.p[x].x.toFixed(1)},${g.p[x].y.toFixed(1)})`);
+}
+function build(){
+ W=fig.clientWidth;H=fig.clientHeight;if(!W||!H)return;
+ CR=st.u=='card'?18:15;
+ const m=`maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"`,full=`<rect width="${W}" height="${H}" fill="#fff"/>`,ur=`x="${P}" y="${P}" width="${W-2*P}" height="${H-2*P}" rx="14"`;
+ svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+ svg.innerHTML=`<defs><clipPath id="f-cb"><circle class="cB"/></clipPath>
+ <mask id="f-na" ${m}>${full}<circle class="cA" fill="#000"/></mask><mask id="f-nb" ${m}>${full}<circle class="cB" fill="#000"/></mask>
+ <mask id="f-nab" ${m}>${full}<circle class="cA" fill="#000"/><circle class="cB" fill="#000"/></mask></defs>
+ <rect class="uni" ${ur}/><rect class="rg" data-r="0" ${ur} mask="url(#f-nab)"/>
+ <circle class="cA rg" data-r="1" mask="url(#f-nb)"/><circle class="cB rg" data-r="2" mask="url(#f-na)"/><circle class="cA rg" data-r="3" clip-path="url(#f-cb)"/>
+ <circle class="cA ta"/><circle class="cB tb"/>
+ <text id="la" class="lab">A</text><text id="lb" class="lab">B</text>
+ <text class="ul" x="${P+14}" y="${H-P-12}">U = ${U().n}</text>
+ <g>${U().it.map(x=>`<g class="chip${/[♥♦]/.test(x)?' rd':''}" data-x="${x}" tabindex="0" role="button" aria-label="Element ${disp(x)}"><circle class="ring" r="${CR+5}"/><g class="b"><circle r="${CR}"/><text>${disp(x)}</text></g></g>`).join('')}</g>`;
+ chipEls={};$$('.chip',svg).forEach(e=>{chipEls[e.dataset.x]=e});
+ cancelAnimationFrame(raf);cur=target();frame(cur);shade();
+}
+function go(){
+ const t=target();if(!cur||RM){cur=t;frame(cur);return}
+ const f=cur,t0=performance.now(),D=720,L=(a,b,e)=>a+(b-a)*e,LC=(a,b,e)=>({x:L(a.x,b.x,e),y:L(a.y,b.y,e),r:L(a.r,b.r,e)});
+ cancelAnimationFrame(raf);
+ const step=now=>{const k=Math.min(1,(now-t0)/D),e=k<.5?4*k*k*k:1-((-2*k+2)**3)/2,p={};
+  for(const x in t.p){const s=f.p[x]||t.p[x];p[x]={x:L(s.x,t.p[x].x,e),y:L(s.y,t.p[x].y,e)}}
+  cur={a:LC(f.a,t.a,e),b:LC(f.b,t.b,e),rel:t.rel,p};frame(cur);if(k<1)raf=requestAnimationFrame(step)};
+ raf=requestAnimationFrame(step);
+}
+function shade(){
+ const o=opOf(st.op),res=new Set(result());let k=0;
+ $$('.rg',svg).forEach(e=>e.classList.toggle('on',o.r.includes(+e.dataset.r)));
+ U().it.forEach(x=>{const e=chipEls[x];if(!e)return;const on=res.has(x);e.classList.toggle('on',on);e.classList.toggle('sel',x===st.sel);e.querySelector('.b').style.transitionDelay=on?(k++*45)+'ms':'0ms'});
+}
+
+/* ---------- panel ---------- */
+const RT={ov:['A and B overlap.','They share some elements, and each has elements the other lacks, so the circles cross.'],
+ dis:['A and B are disjoint.','A ∩ B = ∅: nothing is shared, so the circles pull apart.'],
+ eq:['A = B.','They have exactly the same elements, so the circles sit on top of each other.'],
+ ab:['A ⊆ B.','Every element of A is also in B, so circle A moves inside circle B.'],
+ ba:['B ⊆ A.','Every element of B is also in A, so circle B moves inside circle A.']};
+function ident(o){
+ const a=st.A.size,b=st.B.size,n=U().it.length,cs=U().it.map(code),i=cs.filter(c=>c==3).length,un=cs.filter(c=>c).length;
+ return {u:`|A ∪ B| = |A| + |B| − |A ∩ B| = ${a} + ${b} − ${i} = ${un}`,i:`|A ∩ B| = ${i}, never more than the smaller set (${Math.min(a,b)})`,
+  ab:`|A − B| = |A| − |A ∩ B| = ${a} − ${i} = ${a-i}`,ba:`|B − A| = |B| − |A ∩ B| = ${b} − ${i} = ${b-i}`,
+  ac:`|A<sup>c</sup>| = |U| − |A| = ${n} − ${a} = ${n-a}`,bc:`|B<sup>c</sup>| = |U| − |B| = ${n} − ${b} = ${n-b}`,
+  x:`|A △ B| = |A ∪ B| − |A ∩ B| = ${un} − ${i} = ${un-i}`,nn:`|(A ∪ B)<sup>c</sup>| = |U| − |A ∪ B| = ${n} − ${un} = ${n-un}`,
+  A:`|A| = ${a}`,B:`|B| = ${b}`}[o.k];
+}
+function why(w,x){
+ const k=w=='A'?st.ak:st.bk,inn=(w=='A'?st.A:st.B).has(x);
+ return k=='custom'?(inn?'you put it there':'you left it out'):`${disp(x)} is ${inn?'':'not '}${U().sets[k][1]}`;
+}
+function memPanel(){
+ const x=st.sel;
+ if(x==null||!U().it.includes(x)){$('#mem').innerHTML='<p class="why">Click any element in the diagram to ask where it belongs. In “Add or remove” mode, a click moves it into or out of a set and you can build your own.</p>';return}
+ const o=opOf(st.op),inR=result().includes(x),r=(w,S)=>`<p>${disp(x)} <span class="${S.has(x)?'yes':'nop'}">${S.has(x)?'∈':'∉'}</span> ${w} <span class="why">because ${why(w,x)}</span></p>`;
+ $('#mem').innerHTML=r('A',st.A)+r('B',st.B)+`<p>So ${disp(x)} <span class="${inR?'yes':'nop'}">${inR?'∈':'∉'}</span> ${o.h}.</p>`;
+}
+function panel(){
+ const o=opOf(st.op),r=result(),n=U().it.length,g=gcd(r.length,n);
+ $('#ros').innerHTML=`<p><span class="ka">A</span> = ${nameOf('A')} = ${fmt(arr(st.A))} <span class="n">|A| = ${st.A.size}</span></p><p><span class="kb">B</span> = ${nameOf('B')} = ${fmt(arr(st.B))} <span class="n">|B| = ${st.B.size}</span></p>`;
+ $$('.op').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k==st.op));
+ const pr=r.length&&g>1?` = ${r.length/g}/${n/g}`:'',ap=r.length&&r.length<n?` ≈ ${(r.length/n).toFixed(3)}`:'';
+ $('#res').innerHTML=`<p class="eqn"><span class="sy">${o.h}</span> = ${r.length?'{'+r.map((x,i)=>`<span class="el" style="animation-delay:${i*45}ms">${disp(x)}</span>`).join(', ')+'}':'<span class="el">∅</span>'}</p>
+ <p class="wd"><b>${o.n}:</b> everything ${o.w}. <span class="sb">${o.sb}</span></p>
+ <p class="ct">${ident(o)}<br>Draw one element of U at random: P(${o.h}) = ${r.length}/${n}${pr}${ap}</p>`;
+ const rel=relOf();let t=RT[rel];
+ if(rel=='ab'&&!st.A.size&&st.B.size)t=['A = ∅.','The empty set is a subset of every set, so A shrinks to a dot inside B.'];
+ if(rel=='ba'&&!st.B.size)t=['B = ∅.','The empty set is a subset of every set, so B shrinks to a dot inside A.'];
+ $('#rel').innerHTML=`<b>${t[0]}</b> ${t[1]}`;
+ const e=EX[st.ex];$('#note').hidden=!e;if(e)$('#note').textContent=e.note;
+ memPanel();
+}
+function fillSel(){
+ $('#uni').innerHTML=Object.entries(UNI).map(([k,v])=>`<option value="${k}">${v.n}</option>`).join('');
+ const opts=Object.entries(U().sets).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('')+'<option value="custom">Your own (click elements)</option>';
+ $('#selA').innerHTML=opts;$('#selB').innerHTML=opts;
+}
+function syncSel(){$('#uni').value=st.u;$('#selA').value=st.ak;$('#selB').value=st.bk}
+function render(anim=true){panel();if(anim)go();shade();subsetInfo();$$('.exb').forEach((b,i)=>b.setAttribute('aria-pressed',i==st.ex))}
+function setUni(k,a,b){st.u=k;st.ak=a||U().A;st.bk=b||U().B;st.A=mem(st.ak);st.B=mem(st.bk);st.sel=null;fillSel();syncSel();build();render(false)}
+
+$('#ops').innerHTML=OPS.map(o=>`<button class="op" data-k="${o.k}" title="${o.n}" aria-pressed="false">${mini(o.r)}<span>${o.h}</span></button>`).join('');
+$('#ops').addEventListener('click',e=>{const b=e.target.closest('.op');if(!b)return;st.op=b.dataset.k;st.ex=-1;panel();shade();$$('.exb').forEach(x=>x.setAttribute('aria-pressed','false'))});
+$('#uni').addEventListener('change',e=>{st.ex=-1;setUni(e.target.value)});
+['A','B'].forEach(w=>$('#sel'+w).addEventListener('change',e=>{const v=e.target.value;st.ex=-1;st[w.toLowerCase()+'k']=v;if(v!='custom')st[w]=mem(v);else setMode(w);render()}));
+function setMode(m){st.mode=m;fig.dataset.m=m;$$('#mode button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m==m))}
+$('#mode').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setMode(b.dataset.m)});
+function hit(x){
+ if(st.mode=='look'){st.sel=st.sel===x?null:x;memPanel();shade();return}
+ const w=st.mode,S=new Set(st[w]);S.has(x)?S.delete(x):S.add(x);st[w]=S;st[w.toLowerCase()+'k']='custom';st.sel=x;st.ex=-1;syncSel();render();
+}
+svg.addEventListener('click',e=>{const c=e.target.closest('.chip');if(c)hit(c.dataset.x)});
+svg.addEventListener('keydown',e=>{const c=e.target.closest('.chip');if(c&&(e.key=='Enter'||e.key==' ')){e.preventDefault();hit(c.dataset.x)}});
+$('#ex').innerHTML=EX.map((x,i)=>`<button class="exb" data-i="${i}" aria-pressed="false">${x.t}</button>`).join('');
+$('#ex').addEventListener('click',e=>{const b=e.target.closest('.exb');if(!b)return;const x=EX[+b.dataset.i];st.ex=+b.dataset.i;st.op=x.op;
+ if(x.u!=st.u){setUni(x.u,x.a,x.b);return}
+ st.ak=x.a;st.bk=x.b;st.A=mem(x.a);st.B=mem(x.b);st.sel=null;syncSel();render()});
+
+/* ---------- subset test ---------- */
+let tok=0;
+function subsetInfo(){tok++;$('#stl').innerHTML=`<span class="ka">A</span> = ${fmt(arr(st.A))} &nbsp; <span class="kb">B</span> = ${fmt(arr(st.B))}`;test(true)}
+function test(ab){
+ const t=++tok,X=ab?st.A:st.B,Y=ab?st.B:st.A,[p,q]=ab?['A','B']:['B','A'],xs=arr(X),row=$('#st'),v=$('#sv'),bad=[];
+ row.innerHTML=xs.length?xs.map(x=>`<span class="sc"><b style="border-color:var(--c${p.toLowerCase()})">${disp(x)}</b><i></i></span>`).join(''):`<span class="emp">${p} = ∅: there is nothing to check.</span>`;
+ v.textContent='';const cells=[...row.querySelectorAll('.sc')];let i=0;
+ const fin=()=>{
+  if(!xs.length)v.innerHTML=`No element can fail, so <span class="yes">∅ ⊆ ${q}</span>. This is true for every set.`;
+  else if(!bad.length)v.innerHTML=`Every element of ${p} is in ${q}, so <span class="yes">${p} ⊆ ${q}</span>. `+(Y.size>X.size?`${q} also has elements ${p} lacks, so it is a proper subset: ${p} ⊊ ${q}.`:`They have the same elements, so ${p} = ${q}.`);
+  else v.innerHTML=`${fmt(bad)} ${bad.length>1?'are':'is'} in ${p} but not in ${q}, so <span class="nop">${p} ⊄ ${q}</span>.`;
+ };
+ const next=()=>{if(t!==tok)return;if(i>=xs.length){fin();return}const x=xs[i],ok=Y.has(x),c=cells[i];c.classList.add(ok?'ok':'no');c.querySelector('i').textContent=(ok?'∈ ':'∉ ')+q;if(!ok)bad.push(x);i++;if(RM)next();else setTimeout(next,360)};
+ setTimeout(next,RM?0:200);
+}
+$('#tab').addEventListener('click',()=>test(true));
+$('#tba').addEventListener('click',()=>test(false));
+
+/* ---------- power set lattice ---------- */
+const HN=[[0],[1,2,4],[3,5,6],[7]],HX=[[200],[75,200,325],[75,200,325],[200]];
+const pc=m=>(m&1)+(m>>1&1)+(m>>2&1);
+const hp=m=>{const l=pc(m);return{x:HX[l][HN[l].indexOf(m)],y:222-l*65}};
+const hl=m=>m?'{'+[1,2,3].filter((_,j)=>m>>j&1).join(', ')+'}':'∅';
+const edges=[];for(let m=0;m<8;m++)for(let j=0;j<3;j++)if(!(m>>j&1))edges.push([m,m|1<<j]);
+$('#hs').innerHTML=edges.map(([a,b])=>{const p=hp(a),q=hp(b);return`<line data-a="${a}" data-b="${b}" x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}"/>`}).join('')+
+ [0,1,2,4,3,5,6,7].map(m=>{const p=hp(m),w=m==7?96:m&&pc(m)==2?78:54;return`<g class="hn" data-m="${m}" tabindex="0" role="button" aria-label="Subset ${hl(m)}"><rect x="${p.x-w/2}" y="${p.y-15}" width="${w}" height="30" rx="15"/><text x="${p.x}" y="${p.y}">${hl(m)}</text></g>`}).join('');
+function hsel(m){
+ $$('#hs .hn').forEach(g=>{const n=+g.dataset.m;g.classList.toggle('me',n==m);g.classList.toggle('sub',n!=m&&(n&m)==n);g.classList.toggle('sup',n!=m&&(n&m)==m)});
+ $$('#hs line').forEach(l=>{const a=+l.dataset.a,b=+l.dataset.b;l.classList.toggle('eon',((b&m)==b)||((a&m)==m))});
+ const k=pc(m);
+ $('#hc').innerHTML=`<b>${hl(m)}</b> has ${k} element${k==1?'':'s'}, so it has 2<sup>${k}</sup> = ${2**k} subsets (counting ∅ and itself), and ${2**(3-k)} of the 8 sets contain it.`;
+}
+$('#hs').addEventListener('click',e=>{const g=e.target.closest('.hn');if(g)hsel(+g.dataset.m)});
+$('#hs').addEventListener('keydown',e=>{const g=e.target.closest('.hn');if(g&&(e.key=='Enter'||e.key==' ')){e.preventDefault();hsel(+g.dataset.m)}});
+hsel(3);
+
+/* ---------- quiz ---------- */
+const QZ=[
+ {e:'A ∩ B<sup>c</sup>',r:[1],t:'That is the same set as A − B.'},
+ {e:'(A ∪ B)<sup>c</sup>',r:[0],t:'De Morgan: this equals A<sup>c</sup> ∩ B<sup>c</sup>.'},
+ {e:'A<sup>c</sup> ∪ B',r:[0,2,3],t:'Everything except “only A”.'},
+ {e:'(A ∩ B)<sup>c</sup>',r:[0,1,2],t:'De Morgan: this equals A<sup>c</sup> ∪ B<sup>c</sup>.'},
+ {e:'A △ B',r:[1,2],t:'The two crescents on either side of the overlap.'},
+ {e:'B − A',r:[2],t:'Only B.'},
+ {e:'A ∩ (A ∪ B)',r:[1,3],t:'Absorption: it is just A.'},
+ {e:'A<sup>c</sup> ∩ B<sup>c</sup>',r:[0],t:'Outside both circles, the same as (A ∪ B)<sup>c</sup>.'},
+ {e:'(A − B) ∪ (A ∩ B)',r:[1,3],t:'The two pieces of A put back together: A.'},
+ {e:'U − A',r:[0,2],t:'That is the complement A<sup>c</sup>.'}
+];
+$('#qregs').innerHTML=RP(118,182,98,64,6,6,288,178).map((d,i)=>`<path class="qr" data-r="${i}" fill-rule="evenodd" d="${d}"/>`).join('');
+const RN=['outside both','only A','only B','A and B'],q={i:0,sel:new Set,done:false,score:0,tries:0};
+$('#qtg').innerHTML=[1,3,2,0].map(r=>`<button data-r="${r}" aria-pressed="false">${RN[r][0].toUpperCase()+RN[r].slice(1)}</button>`).join('');
+function qdraw(){$$('#qsvg .qr').forEach(e=>e.classList.toggle('on',q.sel.has(+e.dataset.r)));$$('#qtg button').forEach(b=>b.setAttribute('aria-pressed',q.sel.has(+b.dataset.r)));$('#qs').textContent=q.tries?`${q.score} of ${q.tries} right first time`:''}
+function qload(){q.sel=new Set;q.done=false;$('#qe').innerHTML=QZ[q.i].e;$('#qfb').innerHTML='Click regions of the diagram, or the buttons, to shade them. Then check.';qdraw()}
+function qtog(r){q.sel.has(r)?q.sel.delete(r):q.sel.add(r);qdraw()}
+$('#qtg').addEventListener('click',e=>{const b=e.target.closest('button');if(b)qtog(+b.dataset.r)});
+$('#qsvg').addEventListener('click',e=>{const s=$('#qsvg'),pt=s.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;const p=pt.matrixTransform(s.getScreenCTM().inverse());
+ if(p.x<6||p.x>294||p.y<6||p.y>184)return;qtog((Math.hypot(p.x-118,p.y-98)<64?1:0)|(Math.hypot(p.x-182,p.y-98)<64?2:0))});
+$('#qck').addEventListener('click',()=>{
+ const Q=QZ[q.i],ans=new Set(Q.r),miss=Q.r.filter(r=>!q.sel.has(r)),extra=[...q.sel].filter(r=>!ans.has(r)),ok=!miss.length&&!extra.length;
+ if(!q.done){q.tries++;if(ok)q.score++;q.done=true}
+ $('#qfb').innerHTML=ok?`<span class="yes">Right.</span> ${Q.t}`:`<span class="nop">Not quite.</span> ${miss.length?'Missing: '+miss.map(r=>RN[r]).join(', ')+'. ':''}${extra.length?'Should not be shaded: '+extra.map(r=>RN[r]).join(', ')+'. ':''}<button class="btn" id="qsh" style="margin-top:6px">Show the answer</button>`;
+ qdraw();
+});
+$('#qfb').addEventListener('click',e=>{if(e.target.id=='qsh'){const Q=QZ[q.i];q.sel=new Set(Q.r);qdraw();$('#qfb').innerHTML=`Here it is. ${Q.t}`}});
+$('#qnx').addEventListener('click',()=>{q.i=(q.i+1)%QZ.length;qload()});
+qload();
+
+/* ---------- laws ---------- */
+const LAWS=[
+ {r:[0],f:'(A ∪ B)<sup>c</sup> = A<sup>c</sup> ∩ B<sup>c</sup>',c:'De Morgan: not in (A or B) means not in A and not in B.'},
+ {r:[0,1,2],f:'(A ∩ B)<sup>c</sup> = A<sup>c</sup> ∪ B<sup>c</sup>',c:'De Morgan: not in both means missing from at least one.'},
+ {r:[1],f:'A − B = A ∩ B<sup>c</sup>',c:'Difference is intersection with a complement.'},
+ {r:[1,2],f:'A △ B = (A ∪ B) − (A ∩ B)',c:'Exactly one set: the union with the overlap cut out.'},
+ {r:[1,2,3],f:'A ∪ B = (A − B) ∪ (A ∩ B) ∪ (B − A)',c:'Three pieces that never overlap, which is why counts add up.'}
+];
+$('#laws').innerHTML=LAWS.map(l=>`<div class="law">${mini(l.r)}<div><p class="f">${l.f}</p><p class="c">${l.c}</p></div></div>`).join('');
+
+/* ---------- start ---------- */
+st.A=mem(st.ak);st.B=mem(st.bk);st.sel='6';
+fillSel();syncSel();panel();subsetInfo();
+const ro=new ResizeObserver(()=>{if(fig.clientWidth!==W||fig.clientHeight!==H)build()});
+ro.observe(fig);
+}
+</script>
+</body>
+</html>

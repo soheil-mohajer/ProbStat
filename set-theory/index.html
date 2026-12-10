@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Set theory playground</title>
-<meta name="claude:search" content="An interactive, animated explainer of basic set theory: membership, subsets, union, intersection, difference, complement and symmetric difference. Pick two sets of numbers, die rolls or face cards and watch a Venn diagram reshape itself, slide each element into its region, shade the result and count it. Also has a subset test, a power-set lattice, a shade-the-region quiz and pictured laws such as De Morgan's, printed in cyan, magenta and yellow inks.">
+<meta name="claude:search" content="An interactive, animated explainer of basic set theory: membership, subsets, union, intersection, difference, complement and symmetric difference. Pick two sets of numbers, die rolls or face cards and drag elements between the sets to build new ones such as A = {1, 3, 4}, watch the Venn diagram reshape itself, shade the result and count it. Also has a subset test, a binary decision tree showing why there are 2^n subsets, a shade-the-region quiz and pictured laws such as De Morgan's, printed in cyan, magenta and yellow inks.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600;700&family=Noto+Sans+Math&display=swap" rel="stylesheet">
@@ -34,7 +34,7 @@ h2{font-size:clamp(24px,2.8vw,30px);line-height:1.1;letter-spacing:-.015em;margi
 .lede b{color:var(--ink)}
 .play{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:28px;align-items:start}
 .fig{position:relative;min-height:540px}
-.fig>svg{position:absolute;inset:0;width:100%;height:100%;touch-action:manipulation}
+.fig>svg{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;position:absolute;inset:0;width:100%;height:100%;touch-action:manipulation}
 .uni{fill:var(--pan);stroke:var(--line);stroke-width:1.5}
 .rg{fill:var(--hit);opacity:0;transition:opacity .45s}
 .rg.on{opacity:1}
@@ -45,7 +45,14 @@ h2{font-size:clamp(24px,2.8vw,30px);line-height:1.1;letter-spacing:-.015em;margi
 #lb{fill:var(--cb)}
 #la.eqc{fill:var(--ink)}
 .ul{font:600 14px Lexend,'Noto Sans Math',sans-serif;fill:var(--mut)}
-.chip{cursor:pointer;outline:none;animation:fin .5s both}
+.chip{cursor:grab;outline:none;animation:fin .5s both;touch-action:none}
+.chip.drag{cursor:grabbing}
+.chip.drag .b{transform:scale(1.28)!important;transition:transform .15s}
+.rg.tgt{opacity:.2;fill:var(--ink)}
+.dl{font:600 14px Lexend,'Noto Sans Math',sans-serif;text-anchor:middle;paint-order:stroke;stroke:var(--bg);stroke-width:5px;fill:var(--ink);pointer-events:none}
+.ros .rs{font-size:18px;font-weight:600;margin:0 0 2px}
+.ros p.n{margin:0 0 8px;font-size:14px}
+.ros .cp{min-height:36px;padding:4px 12px;font-size:14px}
 .chip .b{transition:transform .35s cubic-bezier(.3,1.7,.5,1);transform-box:fill-box;transform-origin:center}
 .chip .b circle{fill:var(--chip);stroke:var(--ink);stroke-width:1.5;transition:fill .3s}
 .chip text{font:600 13px Lexend,sans-serif;fill:var(--ink);text-anchor:middle;dominant-baseline:central;pointer-events:none}
@@ -66,7 +73,7 @@ h2{font-size:clamp(24px,2.8vw,30px);line-height:1.1;letter-spacing:-.015em;margi
 button{font:inherit;color:var(--ink)}
 .seg button,.btn{min-height:44px;padding:8px 14px;border:1.5px solid var(--line);background:var(--bg);border-radius:10px;font-size:15px;cursor:pointer}
 .seg button[aria-pressed=true],.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-button:focus-visible,select:focus-visible,.chip:focus-visible,.hn:focus-visible{outline:3px solid var(--ca);outline-offset:2px}
+button:focus-visible,select:focus-visible,.chip:focus-visible,.tl:focus-visible{outline:3px solid var(--ca);outline-offset:2px}
 .mem{background:var(--pan);border-radius:12px;padding:12px 16px;min-height:76px}
 .mem p{margin:2px 0}
 .mem .why{color:var(--mut);font-size:15px}
@@ -120,17 +127,27 @@ select{font:16px Lexend,sans-serif;min-height:44px;width:100%;padding:0 8px;bord
 .verdict{min-height:52px;font-weight:600}
 .facts{margin:16px 0 0;padding-left:20px}
 .facts li{margin:4px 0}
-.hs{width:100%;height:auto;max-width:520px;display:block;margin:6px 0}
-.hs line{stroke:var(--line);stroke-width:2;transition:stroke .3s}
-.hs line.eon{stroke:var(--ink)}
-.hn{cursor:pointer;outline:none}
-.hn rect{fill:var(--bg);stroke:var(--line);stroke-width:1.5;transition:fill .3s}
-.hn text{font:600 14px Lexend,'Noto Sans Math',sans-serif;fill:var(--ink);text-anchor:middle;dominant-baseline:central;pointer-events:none}
-.hn.sub rect{fill:var(--ca);stroke:var(--ca)}
-.hn.sup rect{fill:var(--cb);stroke:var(--cb)}
-.hn.me rect{fill:var(--y);stroke:#111}
-.hn.sub text,.hn.sup text{fill:#fff}
-.hn.me text{fill:#111}
+.tr{width:100%;height:auto;display:block;max-width:600px;margin:8px 0}
+.te{fill:none;stroke-width:2.5;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset .4s ease-out,opacity .3s,stroke-width .3s}
+.te.yes{stroke:var(--ca)}
+.te.no{stroke:var(--cb)}
+.tr.gr .te{stroke-dashoffset:0}
+.tr.pick .te{opacity:.28}
+.tr.pick .te.on{opacity:1;stroke-width:5}
+.tn{fill:var(--ink)}
+.th{font:600 13px Lexend,sans-serif;fill:var(--mut);text-anchor:middle}
+.tl{cursor:pointer;outline:none;opacity:0;transition:opacity .4s}
+.tr.gr .tl{opacity:1}
+.tl .hl{fill:var(--y);opacity:0;transition:opacity .25s}
+.tl.on .hl,.tl:focus-visible .hl{opacity:1}
+.tl text{font:600 15px Lexend,'Noto Sans Math',sans-serif;dominant-baseline:central;fill:var(--ink);pointer-events:none}
+.tl.on text{fill:#111}
+.tl .cd{font-weight:400;font-size:13px;fill:var(--mut);text-anchor:end}
+.tl.on .cd{fill:#111}
+.nseg{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0}
+.nseg button{min-width:44px;min-height:44px;border:1.5px solid var(--line);background:var(--bg);border-radius:10px;cursor:pointer;font-weight:600}
+.nseg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.cnt{font-size:18px;font-weight:600;margin:6px 0}
 .key{font-size:14px;color:var(--mut)}
 .sw{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:4px}
 .qtop{display:flex;justify-content:space-between;gap:12px;align-items:baseline;flex-wrap:wrap}
@@ -160,7 +177,7 @@ select{font:16px Lexend,sans-serif;min-height:44px;width:100%;padding:0 8px;bord
 <body>
 <header class="band hd"><div class="wrap hdg">
  <div class="ttl"><svg viewBox="0 0 64 48" aria-hidden="true"><circle cx="22" cy="20" r="15" fill="#00a6e6" opacity=".8"/><circle cx="42" cy="20" r="15" fill="#e6007e" opacity=".75"/><circle cx="32" cy="32" r="15" fill="#ffd60a" opacity=".8"/></svg><h1>Set theory playground</h1></div>
- <p class="lede">A <b>set</b> is a collection of distinct things, its <b>elements</b>. We write <b>x ∈ A</b> when x belongs to A and <b>x ∉ A</b> when it does not. Every set here lives inside a <b>universe U</b>. Pick two sets, choose an operation, and watch the elements sort themselves.</p>
+ <p class="lede">A <b>set</b> is a collection of distinct things, its <b>elements</b>. We write <b>x ∈ A</b> when x belongs to A and <b>x ∉ A</b> when it does not. Every set here lives inside a <b>universe U</b>. Pick two sets, or drag elements in and out of them to build your own, then choose an operation and watch the elements sort themselves.</p>
 </div></header>
 
 <main>
@@ -202,9 +219,11 @@ select{font:16px Lexend,sans-serif;min-height:44px;width:100%;padding:0 8px;bord
   </div>
   <div>
    <h2>A set with n elements has 2<sup>n</sup> subsets</h2>
-   <p>All 8 subsets of {1, 2, 3}, stacked by size. A line joins two sets that differ by one element. Click one to light up everything inside it and everything it sits inside.</p>
-   <svg class="hs" id="hs" viewBox="0 0 400 250" role="group" aria-label="Lattice of the subsets of {1, 2, 3}"></svg>
-   <p class="key"><span class="sw" style="background:var(--ca)"></span>its subsets <span class="sw" style="background:var(--cb);margin-left:12px"></span>sets that contain it</p>
+   <p>Build a subset by deciding, one element at a time, whether it goes in. Each decision splits every branch in two, so the tree ends in 2 × 2 × … × 2 = 2<sup>n</sup> leaves, one for each subset. Click a leaf to trace its decisions.</p>
+   <div class="nseg" id="tn" role="group" aria-label="Number of elements"><span class="key">Elements in the set:</span><button data-n="1">1</button><button data-n="2">2</button><button data-n="3">3</button><button data-n="4">4</button><button class="btn" id="tg" style="margin-left:6px">Grow it again</button></div>
+   <p class="cnt" id="tc"></p>
+   <svg class="tr" id="tr" role="group" aria-label="Binary decision tree of subsets"></svg>
+   <p class="key"><span class="sw" style="background:var(--cb)"></span>leave the element out (0) <span class="sw" style="background:var(--ca);margin-left:12px"></span>put it in (1)</p>
    <p id="hc"></p>
   </div>
  </div>
@@ -288,7 +307,7 @@ const result=()=>{const o=opOf(st.op);return U().it.filter(x=>o.r.includes(code(
 const fmt=a=>a.length?'{'+a.map(disp).join(', ')+'}':'∅';
 const arr=S=>U().it.filter(x=>S.has(x));
 const gcd=(a,b)=>b?gcd(b,a%b):a;
-const nameOf=w=>{const k=w=='A'?st.ak:st.bk;return k=='custom'?'your own set':U().sets[k][0]};
+const nameOf=w=>{const k=w=='A'?st.ak:st.bk;return k=='custom'?'built by you':U().sets[k][0]};
 const relOf=()=>{const ab=[...st.A].every(x=>st.B.has(x)),ba=[...st.B].every(x=>st.A.has(x));if(ab&&ba)return'eq';if(ab)return'ab';if(ba)return'ba';if(![...st.A].some(x=>st.B.has(x)))return'dis';return'ov'};
 const RP=(ax,bx,y,r,rx,ry,rw,rh)=>{const m=(ax+bx)/2,h=Math.sqrt(r*r-((bx-ax)/2)**2),t=`${m},${(y-h).toFixed(3)}`,b=`${m},${(y+h).toFixed(3)}`,a=`A${r},${r} 0`;return[`M${rx},${ry}h${rw}v${rh}h${-rw}Z M${t} ${a} 1,0 ${b} ${a} 1,0 ${t}Z`,`M${t} ${a} 1,0 ${b} ${a} 0,1 ${t}Z`,`M${t} ${a} 1,1 ${b} ${a} 0,0 ${t}Z`,`M${t} ${a} 0,1 ${b} ${a} 0,1 ${t}Z`]};
 const MP=RP(24,36,20,12,.75,.75,58.5,38.5);
@@ -351,8 +370,8 @@ function build(){
  <circle class="cA ta"/><circle class="cB tb"/>
  <text id="la" class="lab">A</text><text id="lb" class="lab">B</text>
  <text class="ul" x="${P+14}" y="${H-P-12}">U = ${U().n}</text>
- <g>${U().it.map(x=>`<g class="chip${/[♥♦]/.test(x)?' rd':''}" data-x="${x}" tabindex="0" role="button" aria-label="Element ${disp(x)}"><circle class="ring" r="${CR+5}"/><g class="b"><circle r="${CR}"/><text>${disp(x)}</text></g></g>`).join('')}</g>`;
- chipEls={};$$('.chip',svg).forEach(e=>{chipEls[e.dataset.x]=e});
+ <g id="chips">${U().it.map(x=>`<g class="chip${/[♥♦]/.test(x)?' rd':''}" data-x="${x}" tabindex="0" role="button" aria-label="Element ${disp(x)}"><circle class="ring" r="${CR+5}"/><g class="b"><circle r="${CR}"/><text>${disp(x)}</text></g></g>`).join('')}</g><text id="dl" class="dl"></text>`;
+ chipEls={};$$('.chip',svg).forEach(e=>{chipEls[e.dataset.x]=e;e.addEventListener('animationend',()=>{e.style.animation='none'},{once:true})});
  cancelAnimationFrame(raf);cur=target();frame(cur);shade();
 }
 function go(){
@@ -390,13 +409,13 @@ function why(w,x){
 }
 function memPanel(){
  const x=st.sel;
- if(x==null||!U().it.includes(x)){$('#mem').innerHTML='<p class="why">Click any element in the diagram to ask where it belongs. In “Add or remove” mode, a click moves it into or out of a set and you can build your own.</p>';return}
+ if(x==null||!U().it.includes(x)){$('#mem').innerHTML='<p class="why"><b>Drag</b> any element into A, into B, into the overlap or outside both, and the sets are rebuilt from where it lands. <b>Click</b> an element to ask where it belongs.</p>';return}
  const o=opOf(st.op),inR=result().includes(x),r=(w,S)=>`<p>${disp(x)} <span class="${S.has(x)?'yes':'nop'}">${S.has(x)?'∈':'∉'}</span> ${w} <span class="why">because ${why(w,x)}</span></p>`;
  $('#mem').innerHTML=r('A',st.A)+r('B',st.B)+`<p>So ${disp(x)} <span class="${inR?'yes':'nop'}">${inR?'∈':'∉'}</span> ${o.h}.</p>`;
 }
 function panel(){
  const o=opOf(st.op),r=result(),n=U().it.length,g=gcd(r.length,n);
- $('#ros').innerHTML=`<p><span class="ka">A</span> = ${nameOf('A')} = ${fmt(arr(st.A))} <span class="n">|A| = ${st.A.size}</span></p><p><span class="kb">B</span> = ${nameOf('B')} = ${fmt(arr(st.B))} <span class="n">|B| = ${st.B.size}</span></p>`;
+ $('#ros').innerHTML=`<p class="rs"><span class="ka">A</span> = ${fmt(arr(st.A))}</p><p class="n">|A| = ${st.A.size} · ${nameOf('A')}</p><p class="rs"><span class="kb">B</span> = ${fmt(arr(st.B))}</p><p class="n">|B| = ${st.B.size} · ${nameOf('B')}</p><button class="btn cp" id="cpy">Copy A and B</button>`;
  $$('.op').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k==st.op));
  const pr=r.length&&g>1?` = ${r.length/g}/${n/g}`:'',ap=r.length&&r.length<n?` ≈ ${(r.length/n).toFixed(3)}`:'';
  $('#res').innerHTML=`<p class="eqn"><span class="sy">${o.h}</span> = ${r.length?'{'+r.map((x,i)=>`<span class="el" style="animation-delay:${i*45}ms">${disp(x)}</span>`).join(', ')+'}':'<span class="el">∅</span>'}</p>
@@ -411,7 +430,7 @@ function panel(){
 }
 function fillSel(){
  $('#uni').innerHTML=Object.entries(UNI).map(([k,v])=>`<option value="${k}">${v.n}</option>`).join('');
- const opts=Object.entries(U().sets).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('')+'<option value="custom">Your own (click elements)</option>';
+ const opts=Object.entries(U().sets).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('')+'<option value="custom">Your own (drag elements)</option>';
  $('#selA').innerHTML=opts;$('#selB').innerHTML=opts;
 }
 function syncSel(){$('#uni').value=st.u;$('#selA').value=st.ak;$('#selB').value=st.bk}
@@ -426,9 +445,46 @@ function setMode(m){st.mode=m;fig.dataset.m=m;$$('#mode button').forEach(b=>b.se
 $('#mode').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setMode(b.dataset.m)});
 function hit(x){
  if(st.mode=='look'){st.sel=st.sel===x?null:x;memPanel();shade();return}
- const w=st.mode,S=new Set(st[w]);S.has(x)?S.delete(x):S.add(x);st[w]=S;st[w.toLowerCase()+'k']='custom';st.sel=x;st.ex=-1;syncSel();render();
+ const w=st.mode,S=new Set(st[w]);S.has(x)?S.delete(x):S.add(x);st[w]=S;st[w.toLowerCase()+'k']=keyOf(S);st.sel=x;st.ex=-1;syncSel();render();
 }
-svg.addEventListener('click',e=>{const c=e.target.closest('.chip');if(c)hit(c.dataset.x)});
+const keyOf=S=>{for(const k in U().sets){const M=mem(k);if(M.size==S.size&&[...S].every(x=>M.has(x)))return k}return'custom'};
+let drag=null,justDragged=false;
+const sp=e=>{const r=svg.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
+const zone=p=>(Math.hypot(p.x-cur.a.x,p.y-cur.a.y)<cur.a.r?1:0)|(Math.hypot(p.x-cur.b.x,p.y-cur.b.y)<cur.b.r?2:0);
+svg.addEventListener('pointerdown',e=>{const c=e.target.closest('.chip');if(!c||e.button>0||!cur)return;if(e.pointerType=='mouse')e.preventDefault();try{svg.setPointerCapture(e.pointerId)}catch(_){}drag={c,x:c.dataset.x,s:sp(e),on:false,id:e.pointerId}});
+svg.addEventListener('dragstart',e=>e.preventDefault());
+svg.addEventListener('pointermove',e=>{
+ if(!drag||e.pointerId!==drag.id)return;const p=sp(e);
+ if(!drag.on){if(Math.hypot(p.x-drag.s.x,p.y-drag.s.y)<5)return;drag.on=true;cancelAnimationFrame(raf);try{svg.setPointerCapture(e.pointerId)}catch(_){}$('#chips').appendChild(drag.c);drag.c.classList.add('drag')}
+ drag.p={x:Math.max(P+CR,Math.min(W-P-CR,p.x)),y:Math.max(P+CR,Math.min(H-P-CR,p.y))};
+ drag.c.setAttribute('transform',`translate(${drag.p.x.toFixed(1)},${drag.p.y.toFixed(1)})`);
+ const z=zone(drag.p),x=disp(drag.x),dl=$('#dl');
+ dl.setAttribute('x',Math.max(90,Math.min(W-90,drag.p.x)));dl.setAttribute('y',Math.max(P+16,drag.p.y-CR-14));
+ dl.textContent=`${x} ${z&1?'∈':'∉'} A,  ${x} ${z&2?'∈':'∉'} B`;
+ $$('.rg',svg).forEach(r=>r.classList.toggle('tgt',+r.dataset.r==z));
+});
+const endDrag=e=>{
+ if(!drag||e.pointerId!==drag.id)return;const d=drag;drag=null;if(!d.on)return;
+ justDragged=true;setTimeout(()=>{justDragged=false},350);
+ d.c.classList.remove('drag');$('#dl').textContent='';$$('.rg',svg).forEach(r=>r.classList.remove('tgt'));
+ cur.p[d.x]=d.p;
+ if(e.type=='pointercancel'){go();return}
+ const z=zone(d.p),x=d.x,A=new Set(st.A),B=new Set(st.B);
+ if(z&1)A.add(x);else A.delete(x);
+ if(z&2)B.add(x);else B.delete(x);
+ const chA=A.has(x)!==st.A.has(x),chB=B.has(x)!==st.B.has(x);
+ st.sel=x;if(chA){st.A=A;st.ak=keyOf(A)}if(chB){st.B=B;st.bk=keyOf(B)}if(chA||chB){st.ex=-1;syncSel()}
+ render();
+};
+svg.addEventListener('pointerup',endDrag);
+svg.addEventListener('pointercancel',endDrag);
+svg.addEventListener('click',e=>{if(justDragged){justDragged=false;return}const c=e.target.closest('.chip');if(c)hit(c.dataset.x)});
+$('#ros').addEventListener('click',e=>{
+ if(e.target.id!='cpy')return;const b=e.target,t=(`A = ${fmt(arr(st.A))}\nB = ${fmt(arr(st.B))}`).replace(/︎/g,'');
+ const done=m=>{b.textContent=m;setTimeout(()=>{const c=$('#cpy');if(c)c.textContent='Copy A and B'},1600)};
+ if(!navigator.clipboard){done('Copy blocked: select the text instead');return}
+ navigator.clipboard.writeText(t).then(()=>done('Copied'),()=>done('Copy blocked: select the text instead'));
+});
 svg.addEventListener('keydown',e=>{const c=e.target.closest('.chip');if(c&&(e.key=='Enter'||e.key==' ')){e.preventDefault();hit(c.dataset.x)}});
 $('#ex').innerHTML=EX.map((x,i)=>`<button class="exb" data-i="${i}" aria-pressed="false">${x.t}</button>`).join('');
 $('#ex').addEventListener('click',e=>{const b=e.target.closest('.exb');if(!b)return;const x=EX[+b.dataset.i];st.ex=+b.dataset.i;st.op=x.op;
@@ -453,23 +509,42 @@ function test(ab){
 $('#tab').addEventListener('click',()=>test(true));
 $('#tba').addEventListener('click',()=>test(false));
 
-/* ---------- power set lattice ---------- */
-const HN=[[0],[1,2,4],[3,5,6],[7]],HX=[[200],[75,200,325],[75,200,325],[200]];
-const pc=m=>(m&1)+(m>>1&1)+(m>>2&1);
-const hp=m=>{const l=pc(m);return{x:HX[l][HN[l].indexOf(m)],y:222-l*65}};
-const hl=m=>m?'{'+[1,2,3].filter((_,j)=>m>>j&1).join(', ')+'}':'∅';
-const edges=[];for(let m=0;m<8;m++)for(let j=0;j<3;j++)if(!(m>>j&1))edges.push([m,m|1<<j]);
-$('#hs').innerHTML=edges.map(([a,b])=>{const p=hp(a),q=hp(b);return`<line data-a="${a}" data-b="${b}" x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}"/>`}).join('')+
- [0,1,2,4,3,5,6,7].map(m=>{const p=hp(m),w=m==7?96:m&&pc(m)==2?78:54;return`<g class="hn" data-m="${m}" tabindex="0" role="button" aria-label="Subset ${hl(m)}"><rect x="${p.x-w/2}" y="${p.y-15}" width="${w}" height="30" rx="15"/><text x="${p.x}" y="${p.y}">${hl(m)}</text></g>`}).join('');
-function hsel(m){
- $$('#hs .hn').forEach(g=>{const n=+g.dataset.m;g.classList.toggle('me',n==m);g.classList.toggle('sub',n!=m&&(n&m)==n);g.classList.toggle('sup',n!=m&&(n&m)==m)});
- $$('#hs line').forEach(l=>{const a=+l.dataset.a,b=+l.dataset.b;l.classList.toggle('eon',((b&m)==b)||((a&m)==m))});
- const k=pc(m);
- $('#hc').innerHTML=`<b>${hl(m)}</b> has ${k} element${k==1?'':'s'}, so it has 2<sup>${k}</sup> = ${2**k} subsets (counting ∅ and itself), and ${2**(3-k)} of the 8 sets contain it.`;
+/* ---------- subset tree ---------- */
+let tn=3,tsel=3;
+const tr=$('#tr');
+const subOf=(i,n)=>{const c=i.toString(2).padStart(n,'0'),e=[];for(let k=0;k<n;k++)if(c[k]=='1')e.push(k+1);return{c,e,s:e.length?'{'+e.join(', ')+'}':'∅'}};
+function tree(grow){
+ const n=tn,L=2**n,rh=n<=2?48:n==3?36:28,top=34,Wt=480,x0=18,lab=136,cw=(Wt-x0-lab)/n,Ht=top+L*rh+6;
+ const ly=i=>top+rh/2+i*rh,nx=d=>x0+d*cw,ny=(d,v)=>{const s=2**(n-d);return(ly(v*s)+ly(v*s+s-1))/2};
+ let s='';
+ for(let d=0;d<n;d++)s+=`<text class="th" x="${(nx(d)+nx(d+1))/2}" y="16">${d+1} in?</text>`;
+ for(let d=0;d<n;d++)for(let v=0;v<2**d;v++)for(const bt of [0,1]){
+  const c=v*2+bt,px=nx(d),py=ny(d,v),cx=nx(d+1),cy=ny(d+1,c);
+  s+=`<path class="te ${bt?'yes':'no'}" data-dd="${d+1}" data-c="${c}" pathLength="1" style="transition-delay:${grow?d*.45:0}s,0s,0s" d="M${px},${py} C${px+cw*.55},${py} ${cx-cw*.45},${cy} ${cx},${cy}"/>`;
+ }
+ for(let d=0;d<n;d++)for(let v=0;v<2**d;v++)s+=`<circle class="tn" cx="${nx(d)}" cy="${ny(d,v)}" r="4.5"/>`;
+ for(let i=0;i<L;i++){const q=subOf(i,n),x=nx(n),y=ly(i);
+  s+=`<g class="tl" data-i="${i}" tabindex="0" role="button" aria-label="Subset ${q.s}, code ${q.c}" style="transition-delay:${grow?n*.45:0}s"><rect class="hl" x="${x+5}" y="${y-rh/2+3}" width="${lab-8}" height="${rh-6}" rx="7"/><circle class="tn" cx="${x}" cy="${y}" r="4.5"/><text x="${x+14}" y="${y}">${q.s}</text><text class="cd" x="${Wt-8}" y="${y}">${q.c}</text></g>`;
+ }
+ tr.setAttribute('viewBox',`0 0 ${Wt} ${Ht}`);tr.classList.remove('gr');tr.innerHTML=s;
+ $$('#tn button[data-n]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.n==n));
+ $('#tc').innerHTML=`${Array(n).fill('2').join(' × ')} = 2<sup>${n}</sup> = ${L} subsets of {${Array.from({length:n},(_,k)=>k+1).join(', ')}}`;
+ tr.getBoundingClientRect();
+ requestAnimationFrame(()=>{tr.classList.add('gr');tpick(tsel)});
 }
-$('#hs').addEventListener('click',e=>{const g=e.target.closest('.hn');if(g)hsel(+g.dataset.m)});
-$('#hs').addEventListener('keydown',e=>{const g=e.target.closest('.hn');if(g&&(e.key=='Enter'||e.key==' ')){e.preventDefault();hsel(+g.dataset.m)}});
-hsel(3);
+function tpick(i){
+ const n=tn;tsel=i;
+ tr.classList.toggle('pick',i!=null);
+ $$('#tr .tl').forEach(g=>g.classList.toggle('on',+g.dataset.i===i));
+ $$('#tr .te').forEach(p=>{const d=+p.dataset.dd;p.classList.toggle('on',i!=null&&+p.dataset.c===i>>(n-d))});
+ if(i==null){$('#hc').textContent='';return}
+ const q=subOf(i,n),steps=q.c.split('').map((b,k)=>`${k+1} ${b=='1'?'<span class="yes">in</span>':'<span class="nop">out</span>'}`).join(' → ');
+ $('#hc').innerHTML=`${steps} gives <b>${q.s}</b>. Reading the choices as 0s and 1s gives the code ${q.c}: every subset has its own n-digit binary code, and there are 2<sup>${n}</sup> = ${2**n} such codes.`;
+}
+$('#tn').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.id=='tg'){tree(true);return}tn=+b.dataset.n;tsel=Math.min(tsel??0,2**tn-1);tree(true)});
+tr.addEventListener('click',e=>{const g=e.target.closest('.tl');if(g)tpick(+g.dataset.i)});
+tr.addEventListener('keydown',e=>{const g=e.target.closest('.tl');if(g&&(e.key=='Enter'||e.key==' ')){e.preventDefault();tpick(+g.dataset.i)}});
+tree(true);
 
 /* ---------- quiz ---------- */
 const QZ=[
